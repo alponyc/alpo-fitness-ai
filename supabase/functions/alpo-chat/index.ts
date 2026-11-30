@@ -173,17 +173,46 @@ serve(async (req) => {
   });
 
   // Apply structured updates to today's ledger.
-  const meals = [...(ledger.meals ?? []), ...((parsed.meals_added as unknown[]) ?? [])];
-  const workouts = [...(ledger.workouts ?? []), ...((parsed.workouts_added as unknown[]) ?? [])];
+  // ORDER MATTERS: removals first — their indices refer to the numbered list
+  // in the prompt, i.e. the ledger exactly as loaded above — then additions append.
+  // A replacement is removal + addition in the same response, so corrections
+  // never leave a duplicate behind.
+  const meals = [
+    ...applyRemovals(ledger.meals ?? [], parsed.meals_removed),
+    ...((parsed.meals_added as unknown[]) ?? []),
+  ];
+  const workouts = [
+    ...applyRemovals(ledger.workouts ?? [], parsed.workouts_removed),
+    ...((parsed.workouts_added as unknown[]) ?? []),
+  ];
   const updates: Record<string, unknown> = { meals, workouts };
   if (typeof parsed.weigh_in_lbs === "number") updates.weigh_in_lbs = parsed.weigh_in_lbs;
   if (parsed.day_status === "closed") { updates.status = "closed"; }
+  else if (parsed.day_status === "reopened") { updates.status = "open"; }
   if (typeof parsed.tdee_override === "number") updates.est_tdee = parsed.tdee_override;
   if (typeof parsed.coach_summary === "string" && parsed.coach_summary) updates.coach_summary = parsed.coach_summary;
 
   const { data: updatedLedger, error: updErr } = await supabase.from("daily_ledgers")
     .update(updates).eq("id", ledger.id).select("*").single();
   if (updErr) console.error("ledger update failed:", updErr.message);
+
+  // Standing client-profile updates (target weight, goal, activity level,
+  // work-week hours) — only values that pass the clients-table CHECK domains
+  // are applied, via the same RLS client that already verified ownership.
+  const clientUpdatesApplied: Record<string, unknown> = {};
+  const cu = parsed.client_updates as Record<string, unknown> | undefined;
+  if (cu && typeof cu === "object") {
+    const patch: Record<string, unknown> = {};
+    if (cu.goal === "lose" || cu.goal === "gain" || cu.goal === "maintain") patch.goal = cu.goal;
+    if (cu.activity_level === "sedentary" || cu.activity_level === "light" || cu.activity_level === "moderate" || cu.activity_level === "active" || cu.activity_level === "very_active") patch.activity_level = cu.activity_level;
+    if (typeof cu.target_weight_lbs === "number" && cu.target_weight_lbs > 0) patch.target_weight_lbs = cu.target_weight_lbs;
+    if (typeof cu.work_week_hours === "number" && cu.work_week_hours >= 0) patch.work_week_hours = cu.work_week_hours;
+    if (Object.keys(patch).length > 0) {
+      const { error: cuErr } = await supabase.from("clients").update(patch).eq("id", client_id);
+      if (cuErr) console.error("client update failed:", cuErr.message);
+      else Object.assign(clientUpdatesApplied, patch);
+    }
+  }
 
   const reply = typeof parsed.reply === "string" ? parsed.reply : "Logged.";
   await supabase.from("chat_messages").insert({
@@ -198,6 +227,7 @@ serve(async (req) => {
   return json({
     reply,
     flags: parsed.flags ?? [],
+    client_updates_applied: clientUpdatesApplied,
     ledger: {
       ledger_date: ledgerDate,
       weigh_in_lbs: finalLedger.weigh_in_lbs,
@@ -214,4 +244,68 @@ serve(async (req) => {
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+}
+
+// --- Correction/removal support -------------------------------------------
+// The system prompt lists today's meals/workouts NUMBERED (#1, #2, ...), in
+// the same order as the ledger arrays. A removal spec carries that 1-based
+// index; when the entry text supplied with it doesn't match the entry at that
+// index (or no valid index was supplied), fall back to a best text (+time)
+// match so a correction never silently deletes the wrong row — and never
+// deletes anything when nothing matches.
+interface RemovalSpec {
+  index?: unknown;
+  entry?: unknown;
+  time?: unknown;
+}
+
+function entryTextOf(e: unknown): string {
+  if (e && typeof e === "object") {
+    const o = e as Record<string, unknown>;
+    return String(o.entry ?? o.exercise ?? "");
+  }
+  return "";
+}
+
+function entryTimeOf(e: unknown): string {
+  if (e && typeof e === "object") return String((e as Record<string, unknown>).time ?? "");
+  return "";
+}
+
+function textsMatch(a: string, b: string): boolean {
+  return a.length > 0 && b.length > 0 && (a.includes(b) || b.includes(a));
+}
+
+function applyRemovals<T>(entries: T[], removals: unknown): T[] {
+  if (!Array.isArray(removals) || removals.length === 0) return [...entries];
+  const drop = new Set<number>();
+  for (const raw of removals as RemovalSpec[]) {
+    if (!raw || typeof raw !== "object") continue;
+    const want = typeof raw.entry === "string" ? raw.entry.trim().toLowerCase() : "";
+    const wantTime = typeof raw.time === "string" ? raw.time : "";
+    const idx = typeof raw.index === "number" ? Math.floor(raw.index) : NaN;
+    const idxValid = Number.isInteger(idx) && idx >= 1 && idx <= entries.length;
+    if (idxValid && !drop.has(idx - 1)) {
+      const atIdx = entryTextOf(entries[idx - 1]).toLowerCase();
+      // Trust the index when no text was supplied, or when the text agrees
+      // with what's actually at that index.
+      if (!want || textsMatch(atIdx, want)) {
+        drop.add(idx - 1);
+        continue;
+      }
+    }
+    // Fallback: first not-yet-dropped entry whose text matches (and whose
+    // time doesn't contradict a supplied time).
+    if (want) {
+      for (let i = 0; i < entries.length; i++) {
+        if (drop.has(i)) continue;
+        if (!textsMatch(entryTextOf(entries[i]).toLowerCase(), want)) continue;
+        const t = entryTimeOf(entries[i]);
+        if (wantTime && t && t !== wantTime) continue;
+        drop.add(i);
+        break;
+      }
+    }
+  }
+  return entries.filter((_, i) => !drop.has(i));
 }
