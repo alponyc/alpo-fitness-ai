@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, LogOut } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -8,13 +8,18 @@ import { useProfile, GoalType, ActivityLevel } from "@/contexts/ProfileContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { profileSchema } from "@/lib/validation";
 import { toast } from "@/hooks/use-toast";
+import { ensureTrainerClientVault } from "@/services/trainerSaaS";
 import alpoLogo from "@/assets/alpo-logo.png";
 import splashBg from "@/assets/splash-bg.jpg";
+
+type SaasSyncState = "idle" | "syncing" | "synced" | "failed";
 
 const Onboarding = () => {
   const navigate = useNavigate();
   const { info, updateProfile } = useProfile();
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
+  const [saasSync, setSaasSync] = useState<SaasSyncState>("idle");
+  const [saasError, setSaasError] = useState("");
 
   const handleSignOut = async () => {
     await signOut();
@@ -44,6 +49,7 @@ const Onboarding = () => {
     }
     setSubmitting(true);
 
+    // 1) Demo profile write — unchanged legacy flow.
     await updateProfile({
       name: result.data.name,
       weight: result.data.weight,
@@ -52,6 +58,39 @@ const Onboarding = () => {
       gender: result.data.gender || undefined,
       activityLevel: (result.data.activityLevel || undefined) as ActivityLevel | undefined,
     });
+
+    // 2) Phase 2 real sync: trainer row + first client row + empty MD vault.
+    //    A failure here must NOT break the demo flow — it is surfaced in the
+    //    UI and the user can continue to the dashboard either way.
+    if (user) {
+      setSaasSync("syncing");
+      setSaasError("");
+      try {
+        await ensureTrainerClientVault({
+          userId: user.id,
+          email: user.email ?? null,
+          name: result.data.name,
+          goal: result.data.goal as GoalType,
+          age: result.data.age ?? null,
+          gender: (result.data.gender || null) as "Male" | "Female" | "Other" | null,
+          activityLevel: (result.data.activityLevel || null) as ActivityLevel | null,
+          startWeightLbs: Number(result.data.weight) || null,
+        });
+        setSaasSync("synced");
+        setSubmitting(false);
+        navigate("/dashboard");
+        return;
+      } catch (e) {
+        setSaasSync("failed");
+        setSaasError(
+          e instanceof Error
+            ? e.message
+            : "Real account sync failed. Your demo profile was saved; the trainer/client records were not created."
+        );
+        setSubmitting(false);
+        return; // stay on the page so the error is visible; Continue button below proceeds
+      }
+    }
 
     setSubmitting(false);
     navigate("/dashboard");
@@ -171,6 +210,45 @@ const Onboarding = () => {
           >
             {submitting ? "Saving..." : "Get Started"}
           </button>
+
+          {saasSync === "syncing" && (
+            <div className="flex items-center gap-2 bg-secondary/60 backdrop-blur-sm border border-border px-3 py-2.5">
+              <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">
+                Creating your trainer record, first client record, and MD vault...
+              </p>
+            </div>
+          )}
+          {saasSync === "synced" && (
+            <div className="flex items-center gap-2 bg-secondary/60 backdrop-blur-sm border border-primary/40 px-3 py-2.5">
+              <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+              <p className="text-[10px] text-foreground uppercase tracking-wider font-bold">
+                Real records created — trainer, client, and MD vault are live.
+              </p>
+            </div>
+          )}
+          {saasSync === "failed" && (
+            <div className="bg-secondary/60 backdrop-blur-sm border border-primary/50 px-3 py-2.5 space-y-2">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-[10px] text-foreground uppercase tracking-wider font-black">
+                    Real account sync failed
+                  </p>
+                  <p className="text-[10px] text-muted-foreground font-mono-data mt-1 leading-relaxed">{saasError}</p>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Your demo profile was saved. Check-In, Ledger, and the MD Vault editor need the real records — re-run onboarding once the backend is reachable, or continue to the demo dashboard now.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigate("/dashboard")}
+                className="w-full bg-secondary border border-border text-foreground font-bold text-xs py-2 hover:bg-secondary/80 transition-colors uppercase tracking-wider"
+              >
+                Continue to demo dashboard
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
