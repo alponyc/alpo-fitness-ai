@@ -16,6 +16,8 @@ import Vitality from "./pages/Vitality";
 import Research from "./pages/Research";
 import MedicalVault from "./pages/MedicalVault";
 import Kitchen from "./pages/Kitchen";
+import CheckIn from "./pages/CheckIn";
+import Ledger from "./pages/Ledger";
 import SettingsPage from "./pages/SettingsPage";
 import NotFound from "./pages/NotFound";
 const queryClient = new QueryClient();
@@ -39,6 +41,8 @@ const App = () => (
                 <Route path="/vitality" element={<Vitality />} />
                 <Route path="/medical" element={<MedicalVault />} />
                 <Route path="/kitchen" element={<Kitchen />} />
+                <Route path="/check-in" element={<CheckIn />} />
+                <Route path="/ledger" element={<Ledger />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>
               <Route path="*" element={<NotFound />} />

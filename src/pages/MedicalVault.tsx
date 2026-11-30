@@ -9,6 +9,7 @@ import { medicalProfilesByUser, getDataKey } from "@/data/executive-data";
 import { getDefaultMedicalProfile } from "@/data/default-profile-data";
 import RAGBadge from "@/components/RAGBadge";
 import EthicalGuardrail from "@/components/EthicalGuardrail";
+import MdVaultEditor from "@/components/MdVaultEditor";
 
 const symptomResponses: Record<string, string> = {
   fever: "RAG-VERIFIED: Low-grade fever detected. Activate Cortisol Shield protocol immediately. Recommend rest, hydration (3.5L target), and postpone tonight's workout. Monitor for 24h. If >101°F, contact your physician.",
@@ -72,6 +73,10 @@ const MedicalVault = () => {
       </div>
 
       <EthicalGuardrail message="MEDICAL VAULT DATA IS SELF-REPORTED. ALWAYS VERIFY WITH YOUR HEALTHCARE PROVIDER BEFORE MODIFYING PROTOCOLS." />
+
+      {/* Phase 2: real md_vault editor (Supabase). The sections below remain
+          the demo profile view; the editor is the live record the coach audits. */}
+      <MdVaultEditor />
 
       {/* Profile Overview */}
       <Card className="border-border bg-card">
