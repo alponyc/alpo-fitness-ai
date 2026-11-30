@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, LogOut, Plus, X } from "lucide-react";
+import { ChevronDown, ClipboardList, LogOut, MessageSquare, Plus, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useProfile } from "@/contexts/ProfileContext";
@@ -71,6 +71,21 @@ const AppHeader = () => {
               </DropdownMenuItem>
             );
           })}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() => navigate("/check-in")}
+            className="text-xs font-semibold cursor-pointer"
+          >
+            <MessageSquare className="w-3.5 h-3.5 mr-2 text-primary" />
+            CHECK-IN
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => navigate("/ledger")}
+            className="text-xs font-semibold cursor-pointer"
+          >
+            <ClipboardList className="w-3.5 h-3.5 mr-2 text-primary" />
+            DAILY LEDGER
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() => navigate("/settings")}
