@@ -10,10 +10,239 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.1"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
+      chat_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          ledger_date: string | null
+          parsed: Json | null
+          role: string
+          thread_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          ledger_date?: string | null
+          parsed?: Json | null
+          role: string
+          thread_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          ledger_date?: string | null
+          parsed?: Json | null
+          role?: string
+          thread_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "chat_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_threads: {
+        Row: {
+          client_id: string
+          created_at: string
+          id: string
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          id?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          id?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_threads_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clients: {
+        Row: {
+          activity_level: string | null
+          age: number | null
+          created_at: string
+          email: string | null
+          gender: string | null
+          goal: string | null
+          height_in: number | null
+          id: string
+          invite_status: string
+          name: string
+          phone: string | null
+          start_weight_lbs: number | null
+          target_weight_lbs: number | null
+          timezone: string
+          trainer_id: string
+          updated_at: string
+          work_week_hours: number | null
+        }
+        Insert: {
+          activity_level?: string | null
+          age?: number | null
+          created_at?: string
+          email?: string | null
+          gender?: string | null
+          goal?: string | null
+          height_in?: number | null
+          id?: string
+          invite_status?: string
+          name: string
+          phone?: string | null
+          start_weight_lbs?: number | null
+          target_weight_lbs?: number | null
+          timezone?: string
+          trainer_id: string
+          updated_at?: string
+          work_week_hours?: number | null
+        }
+        Update: {
+          activity_level?: string | null
+          age?: number | null
+          created_at?: string
+          email?: string | null
+          gender?: string | null
+          goal?: string | null
+          height_in?: number | null
+          id?: string
+          invite_status?: string
+          name?: string
+          phone?: string | null
+          start_weight_lbs?: number | null
+          target_weight_lbs?: number | null
+          timezone?: string
+          trainer_id?: string
+          updated_at?: string
+          work_week_hours?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clients_trainer_id_fkey"
+            columns: ["trainer_id"]
+            isOneToOne: false
+            referencedRelation: "trainers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      daily_ledgers: {
+        Row: {
+          client_id: string
+          coach_summary: string | null
+          created_at: string
+          est_tdee: number
+          id: string
+          ledger_date: string
+          meals: Json
+          status: string
+          updated_at: string
+          weigh_in_lbs: number | null
+          workouts: Json
+        }
+        Insert: {
+          client_id: string
+          coach_summary?: string | null
+          created_at?: string
+          est_tdee?: number
+          id?: string
+          ledger_date: string
+          meals?: Json
+          status?: string
+          updated_at?: string
+          weigh_in_lbs?: number | null
+          workouts?: Json
+        }
+        Update: {
+          client_id?: string
+          coach_summary?: string | null
+          created_at?: string
+          est_tdee?: number
+          id?: string
+          ledger_date?: string
+          meals?: Json
+          status?: string
+          updated_at?: string
+          weigh_in_lbs?: number | null
+          workouts?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_ledgers_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      md_vault: {
+        Row: {
+          client_id: string
+          conditions: Json
+          id: string
+          inflammatory_triggers: Json
+          injuries: Json
+          medications: Json
+          notes: string | null
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          conditions?: Json
+          id?: string
+          inflammatory_triggers?: Json
+          injuries?: Json
+          medications?: Json
+          notes?: string | null
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          conditions?: Json
+          id?: string
+          inflammatory_triggers?: Json
+          injuries?: Json
+          medications?: Json
+          notes?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "md_vault_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           account_type: string | null
@@ -68,12 +297,42 @@ export type Database = {
         }
         Relationships: []
       }
+      trainers: {
+        Row: {
+          business_name: string | null
+          created_at: string
+          display_name: string
+          email: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          business_name?: string | null
+          created_at?: string
+          display_name: string
+          email?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          business_name?: string | null
+          created_at?: string
+          display_name?: string
+          email?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      trainer_owns_client: { Args: { p_client_id: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
@@ -92,12 +351,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -121,11 +380,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -146,11 +405,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -171,11 +430,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -188,11 +447,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
