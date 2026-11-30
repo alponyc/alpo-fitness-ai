@@ -263,7 +263,7 @@ export const ProfileProvider = ({ children }: { children: ReactNode }) => {
 
     const { error } = await supabase
       .from("profiles")
-      .update(dbUpdates)
+      .update(dbUpdates as never)
       .eq("id", activeProfile);
 
     if (error) {
