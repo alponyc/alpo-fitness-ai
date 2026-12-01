@@ -24,6 +24,7 @@ export type Database = {
           role: string
           thread_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -60,6 +61,7 @@ export type Database = {
           title: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -88,6 +90,7 @@ export type Database = {
         Row: {
           activity_level: string | null
           age: number | null
+          auth_user_id: string | null
           created_at: string
           email: string | null
           gender: string | null
@@ -104,9 +107,11 @@ export type Database = {
           updated_at: string
           work_week_hours: number | null
         }
+        ComputedFields: never
         Insert: {
           activity_level?: string | null
           age?: number | null
+          auth_user_id?: string | null
           created_at?: string
           email?: string | null
           gender?: string | null
@@ -126,6 +131,7 @@ export type Database = {
         Update: {
           activity_level?: string | null
           age?: number | null
+          auth_user_id?: string | null
           created_at?: string
           email?: string | null
           gender?: string | null
@@ -160,12 +166,14 @@ export type Database = {
           est_tdee: number
           id: string
           ledger_date: string
-          meals: Json
+          meals: NonNullable<Json>
+          protocol: string | null
           status: string
           updated_at: string
           weigh_in_lbs: number | null
-          workouts: Json
+          workouts: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           coach_summary?: string | null
@@ -173,11 +181,12 @@ export type Database = {
           est_tdee?: number
           id?: string
           ledger_date: string
-          meals?: Json
+          meals?: NonNullable<Json>
+          protocol?: string | null
           status?: string
           updated_at?: string
           weigh_in_lbs?: number | null
-          workouts?: Json
+          workouts?: NonNullable<Json>
         }
         Update: {
           client_id?: string
@@ -186,11 +195,12 @@ export type Database = {
           est_tdee?: number
           id?: string
           ledger_date?: string
-          meals?: Json
+          meals?: NonNullable<Json>
+          protocol?: string | null
           status?: string
           updated_at?: string
           weigh_in_lbs?: number | null
-          workouts?: Json
+          workouts?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -205,31 +215,32 @@ export type Database = {
       md_vault: {
         Row: {
           client_id: string
-          conditions: Json
+          conditions: NonNullable<Json>
           id: string
-          inflammatory_triggers: Json
-          injuries: Json
-          medications: Json
+          inflammatory_triggers: NonNullable<Json>
+          injuries: NonNullable<Json>
+          medications: NonNullable<Json>
           notes: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
-          conditions?: Json
+          conditions?: NonNullable<Json>
           id?: string
-          inflammatory_triggers?: Json
-          injuries?: Json
-          medications?: Json
+          inflammatory_triggers?: NonNullable<Json>
+          injuries?: NonNullable<Json>
+          medications?: NonNullable<Json>
           notes?: string | null
           updated_at?: string
         }
         Update: {
           client_id?: string
-          conditions?: Json
+          conditions?: NonNullable<Json>
           id?: string
-          inflammatory_triggers?: Json
-          injuries?: Json
-          medications?: Json
+          inflammatory_triggers?: NonNullable<Json>
+          injuries?: NonNullable<Json>
+          medications?: NonNullable<Json>
           notes?: string | null
           updated_at?: string
         }
@@ -261,6 +272,7 @@ export type Database = {
           user_id: string
           weight: string | null
         }
+        ComputedFields: never
         Insert: {
           account_type?: string | null
           activity_level?: string | null
@@ -307,6 +319,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           business_name?: string | null
           created_at?: string
@@ -327,11 +340,40 @@ export type Database = {
         }
         Relationships: []
       }
+      workout_protocols: {
+        Row: {
+          category: string
+          created_at: string
+          description: string
+          goal_tags: string[]
+          id: number
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          description: string
+          goal_tags?: string[]
+          id: number
+          name: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string
+          goal_tags?: string[]
+          id?: number
+          name?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      is_client_owner: { Args: { p_client_id: string }; Returns: boolean }
       trainer_owns_client: { Args: { p_client_id: string }; Returns: boolean }
     }
     Enums: {
