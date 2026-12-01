@@ -374,6 +374,93 @@ export function ledgerTotals(ledger: DailyLedgerRow) {
   return { totalCalories, totalProtein, workoutCalories, net };
 }
 
+// ---------- recent ledgers / weight history ----------
+
+/** Most recent daily ledgers for a client, newest first. */
+export async function getRecentLedgers(clientId: string, limit = 14): Promise<DailyLedgerRow[]> {
+  const { data, error } = await db
+    .from("daily_ledgers")
+    .select("*")
+    .eq("client_id", clientId)
+    .order("ledger_date", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`could not load recent ledgers: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[]).map(normalizeLedger);
+}
+
+/** Weigh-in history (newest first) — only days that recorded a weigh-in. */
+export async function getWeightHistory(
+  clientId: string,
+  limit = 14
+): Promise<{ ledger_date: string; weigh_in_lbs: number }[]> {
+  const { data, error } = await db
+    .from("daily_ledgers")
+    .select("ledger_date, weigh_in_lbs")
+    .eq("client_id", clientId)
+    .not("weigh_in_lbs", "is", null)
+    .order("ledger_date", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`could not load weight history: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[])
+    .map((r) => ({ ledger_date: String(r.ledger_date), weigh_in_lbs: asNumber(r.weigh_in_lbs) }))
+    .filter((r): r is { ledger_date: string; weigh_in_lbs: number } => r.weigh_in_lbs !== null);
+}
+
+// ---------- coach flags (persisted in chat_messages.parsed) ----------
+
+export interface PersistedFlag {
+  type: string;
+  severity: string; // 'info' | 'warn' | 'block'
+  message: string;
+  swap?: string;
+  ledger_date: string | null;
+  created_at: string;
+}
+
+/**
+ * Coach flags are not a separate table: the alpo-chat edge function persists
+ * each assistant reply's structured payload — flags included — in
+ * chat_messages.parsed. This aggregates them per client, newest first.
+ * Returns only flags the coach actually raised; nothing is synthesized.
+ */
+export async function getFlagsForClient(clientId: string, messageLimit = 100): Promise<PersistedFlag[]> {
+  const { data: threads, error: tErr } = await db
+    .from("chat_threads")
+    .select("id")
+    .eq("client_id", clientId);
+  if (tErr) throw new Error(`could not load chat threads: ${tErr.message}`);
+  const threadIds = ((threads ?? []) as { id: string }[]).map((t) => t.id);
+  if (threadIds.length === 0) return [];
+
+  const { data, error } = await db
+    .from("chat_messages")
+    .select("created_at, ledger_date, parsed")
+    .in("thread_id", threadIds)
+    .eq("role", "assistant")
+    .not("parsed", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(messageLimit);
+  if (error) throw new Error(`could not load coach flags: ${error.message}`);
+
+  const flags: PersistedFlag[] = [];
+  for (const row of (data ?? []) as Record<string, unknown>[]) {
+    const parsed = row.parsed as Record<string, unknown> | null;
+    const raw = parsed && Array.isArray(parsed.flags) ? (parsed.flags as Record<string, unknown>[]) : [];
+    for (const f of raw) {
+      if (!f || typeof f !== "object") continue;
+      flags.push({
+        type: String(f.type ?? "other"),
+        severity: String(f.severity ?? "info"),
+        message: String(f.message ?? ""),
+        swap: f.swap ? String(f.swap) : undefined,
+        ledger_date: row.ledger_date ? String(row.ledger_date) : null,
+        created_at: String(row.created_at ?? ""),
+      });
+    }
+  }
+  return flags;
+}
+
 // ---------- MD vault ----------
 
 export async function getMdVault(clientId: string): Promise<MdVaultRow | null> {

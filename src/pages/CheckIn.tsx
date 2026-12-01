@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AlertTriangle, ExternalLink, KeyRound, Loader2, MessageSquare, Send, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -100,6 +101,7 @@ const GeminiSetupCard = () => {
 };
 
 const CheckIn = () => {
+  const navigate = useNavigate();
   const { state, error, activeClient, refresh } = useActiveClient();
   const gemini = useGeminiSettings();
   const [threadId, setThreadId] = useState<string>("");
@@ -170,6 +172,9 @@ const CheckIn = () => {
           flags: res.flags ?? [],
         },
       ]);
+      // Figma wiring standard: a confirmed check-in lands on the Ledger,
+      // where the parsed entries it just wrote are visible.
+      navigate("/ledger");
     } catch (e) {
       if (e instanceof GeminiNotConfiguredError) {
         setNotConfigured(true);

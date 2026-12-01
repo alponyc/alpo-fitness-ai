@@ -1,14 +1,18 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { LayoutDashboard, ScanLine, BookOpen, Heart, Stethoscope, ChefHat, Settings } from "lucide-react";
+import { LayoutDashboard, MessageSquare, Flag, ClipboardList, Stethoscope, Tag, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Figma wiring standard: every tab lands on a real product page.
+// SCAN = Check-In, INTEL = Roster Flags, VITALS = Parsed Ledger,
+// FUEL = Pricing. The demo pages (Scanner/Research/Vitality/Kitchen)
+// stay in the codebase but are no longer linked from the nav.
 const tabs = [
   { path: "/dashboard", label: "DASH", icon: LayoutDashboard },
-  { path: "/scanner", label: "SCAN", icon: ScanLine },
-  { path: "/research", label: "INTEL", icon: BookOpen },
-  { path: "/vitality", label: "VITALS", icon: Heart },
+  { path: "/check-in", label: "SCAN", icon: MessageSquare },
+  { path: "/roster", label: "INTEL", icon: Flag },
+  { path: "/ledger", label: "VITALS", icon: ClipboardList },
   { path: "/medical", label: "VAULT", icon: Stethoscope },
-  { path: "/kitchen", label: "FUEL", icon: ChefHat },
+  { path: "/pricing", label: "FUEL", icon: Tag },
   { path: "/settings", label: "SYS", icon: Settings },
 ];
 

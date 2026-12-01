@@ -17,6 +17,27 @@ import {
 
 export type ActiveClientState = "loading" | "ready" | "no_client" | "signed_out" | "error";
 
+// The active client selection persists across pages (localStorage) so roster
+// navigation — Roster Flags card → that client's Ledger / Check-In / Vault —
+// lands on the right client after the route change remounts this hook.
+const ACTIVE_CLIENT_KEY = "alpo.activeClientId";
+
+function storedClientId(): string {
+  try {
+    return localStorage.getItem(ACTIVE_CLIENT_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function storeClientId(id: string) {
+  try {
+    if (id) localStorage.setItem(ACTIVE_CLIENT_KEY, id);
+  } catch {
+    // storage unavailable (private mode) — selection just won't persist
+  }
+}
+
 export function useActiveClient() {
   const { user } = useAuth();
   const [state, setState] = useState<ActiveClientState>("loading");
@@ -47,7 +68,12 @@ export function useActiveClient() {
       const rows = await listClientsForTrainer(t.id);
       setTrainer(t);
       setClients(rows);
-      setActiveClientId((prev) => (prev && rows.some((c) => c.id === prev) ? prev : rows[0]?.id ?? ""));
+      setActiveClientId((prev) => {
+        if (prev && rows.some((c) => c.id === prev)) return prev;
+        const stored = storedClientId();
+        if (stored && rows.some((c) => c.id === stored)) return stored;
+        return rows[0]?.id ?? "";
+      });
       setState(rows.length > 0 ? "ready" : "no_client");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load your client record.");
@@ -59,6 +85,11 @@ export function useActiveClient() {
     refresh();
   }, [refresh]);
 
+  const selectClient = useCallback((id: string) => {
+    storeClientId(id);
+    setActiveClientId(id);
+  }, []);
+
   const activeClient = clients.find((c) => c.id === activeClientId) ?? clients[0] ?? null;
 
   return {
@@ -68,7 +99,7 @@ export function useActiveClient() {
     clients,
     activeClient,
     activeClientId,
-    setActiveClientId,
+    setActiveClientId: selectClient,
     refresh,
     isReady: state === "ready" && !!activeClient,
   };
