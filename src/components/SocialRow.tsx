@@ -1,11 +1,11 @@
 import { Instagram } from "lucide-react";
 
 const accounts = [
-  { handle: "alponycfitness", label: "AlpoNYCFitness", url: "https://www.instagram.com/alponycfitness" },
-  { handle: "alponyceats", label: "AlpoNYCEats", url: "https://www.instagram.com/alponyceats" },
+  { handle: "alpofitnyc", label: "AlpoFitNYC", url: "https://www.instagram.com/alpofitnyc" },
+  { handle: "alpoeatsnyc", label: "AlpoEatsNYC", url: "https://www.instagram.com/alpoeatsnyc" },
   { handle: "alposworld", label: "AlposWorld", url: "https://www.instagram.com/alposworld" },
-  { handle: "thisisalponyc", label: "ThisIsAlpoNYC", url: "https://www.instagram.com/thisisalponyc" },
-  { handle: "slothystudios", label: "SlothyStudios", url: "https://www.instagram.com/slothystudios" },
+  { handle: "slothystudiosnyc", label: "SlothyStudiosNYC", url: "https://www.instagram.com/slothystudiosnyc" },
+  { handle: "ohhsoslothynyc", label: "OhhSoSlothyNYC", url: "https://www.instagram.com/ohhsoslothynyc" },
 ];
 
 const SocialRow = () => (

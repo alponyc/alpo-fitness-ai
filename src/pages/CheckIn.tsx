@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, ExternalLink, KeyRound, Loader2, MessageSquare, Send, ShieldCheck } from "lucide-react";
+import { AlertTriangle, BookOpen, ExternalLink, KeyRound, Loader2, MessageSquare, Send, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { listWorkoutProtocols, type WorkoutProtocolRow } from "@/services/trainerSaaS";
 import RAGBadge from "@/components/RAGBadge";
 import EthicalGuardrail from "@/components/EthicalGuardrail";
 import { Phase2Error, Phase2Loading, Phase2NoClient } from "@/components/Phase2States";
@@ -114,7 +116,24 @@ const CheckIn = () => {
   const [latestFlags, setLatestFlags] = useState<CoachFlag[]>([]);
   const [ledger, setLedger] = useState<ChatLedgerSnapshot | null>(null);
   const [notConfigured, setNotConfigured] = useState(false);
+  const [protocols, setProtocols] = useState<WorkoutProtocolRow[]>([]);
+  const [protocol, setProtocol] = useState<string>("");
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Protocol library for the picker (the coach gets the same list as RAG
+  // context server-side). A load failure just leaves free-log mode.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const rows = await listWorkoutProtocols();
+        if (!cancelled) setProtocols(rows);
+      } catch {
+        if (!cancelled) setProtocols([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   // Load (or create) the thread + history for the active client.
   useEffect(() => {
@@ -159,7 +178,7 @@ const CheckIn = () => {
     };
     setMessages((prev) => [...prev, optimistic]);
     try {
-      const res = await sendCheckIn(threadId, activeClient.id, text);
+      const res = await sendCheckIn(threadId, activeClient.id, text, protocol || null);
       setLatestFlags(res.flags ?? []);
       setLedger(res.ledger ?? null);
       setMessages((prev) => [
@@ -300,6 +319,34 @@ const CheckIn = () => {
                     <p className="text-[11px] text-muted-foreground font-mono-data mt-1">{sendError}</p>
                   </div>
                 )}
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9px] text-muted-foreground uppercase tracking-widest font-bold">
+                      TODAY'S PROTOCOL
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/protocols")}
+                      className="flex items-center gap-1 text-[9px] text-primary font-black uppercase tracking-wider"
+                    >
+                      <BookOpen className="w-3 h-3" /> LIBRARY
+                    </button>
+                  </div>
+                  <Select value={protocol || "__free__"} onValueChange={(v) => setProtocol(v === "__free__" ? "" : v)}>
+                    <SelectTrigger className="bg-secondary border-border text-foreground text-xs font-mono-data uppercase">
+                      <SelectValue placeholder="No protocol — free log" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-card border-border z-[60]">
+                      <SelectItem value="__free__">No protocol — free log</SelectItem>
+                      {protocols.map((p) => (
+                        <SelectItem key={p.id} value={p.name}>
+                          {p.name} — {p.category}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
                 <div className="flex gap-2 items-end">
                   <Textarea

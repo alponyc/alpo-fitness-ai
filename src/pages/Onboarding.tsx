@@ -215,7 +215,7 @@ const Onboarding = () => {
             <div className="flex items-center gap-2 bg-secondary/60 backdrop-blur-sm border border-border px-3 py-2.5">
               <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">
-                Creating your trainer record, first client record, and MD vault...
+                Syncing your records — claiming your client spot if you were invited, and setting up your MD vault...
               </p>
             </div>
           )}
@@ -223,7 +223,7 @@ const Onboarding = () => {
             <div className="flex items-center gap-2 bg-secondary/60 backdrop-blur-sm border border-primary/40 px-3 py-2.5">
               <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
               <p className="text-[10px] text-foreground uppercase tracking-wider font-bold">
-                Real records created — trainer, client, and MD vault are live.
+                Real records live — your account, client record, and MD vault are synced.
               </p>
             </div>
           )}

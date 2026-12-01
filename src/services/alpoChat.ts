@@ -67,10 +67,17 @@ export async function getGeminiStatus(): Promise<{ gemini_configured: boolean; m
 export async function sendCheckIn(
   threadId: string,
   clientId: string,
-  message: string
+  message: string,
+  protocol?: string | null
 ): Promise<ChatResponse> {
   const { data, error } = await supabase.functions.invoke("alpo-chat", {
-    body: { action: "chat", thread_id: threadId, client_id: clientId, message },
+    body: {
+      action: "chat",
+      thread_id: threadId,
+      client_id: clientId,
+      message,
+      ...(protocol ? { protocol } : {}),
+    },
   });
   if (error) {
     // Surface the not-configured state cleanly for the settings UI.
