@@ -30,6 +30,7 @@ export type InviteStatus = "invited" | "active" | "paused" | "archived";
 export interface ClientRow {
   id: string;
   trainer_id: string;
+  auth_user_id: string | null;
   name: string;
   email: string | null;
   phone: string | null;
@@ -74,6 +75,7 @@ export interface DailyLedgerRow {
   workouts: LedgerWorkout[];
   est_tdee: number;
   status: "open" | "closed";
+  protocol: string | null;
   coach_summary: string | null;
   created_at: string;
   updated_at: string;
@@ -172,8 +174,21 @@ function normalizeLedger(row: Record<string, unknown>): DailyLedgerRow {
     ...(row as unknown as DailyLedgerRow),
     weigh_in_lbs: asNumber(row.weigh_in_lbs),
     est_tdee: asNumber(row.est_tdee) ?? 2800,
+    protocol: row.protocol ? String(row.protocol) : null,
     meals: Array.isArray(row.meals) ? (row.meals as LedgerMeal[]) : [],
     workouts: Array.isArray(row.workouts) ? (row.workouts as LedgerWorkout[]) : [],
+  };
+}
+
+function normalizeClient(row: Record<string, unknown>): ClientRow {
+  return {
+    ...(row as unknown as ClientRow),
+    auth_user_id: row.auth_user_id ? String(row.auth_user_id) : null,
+    age: asNumber(row.age),
+    height_in: asNumber(row.height_in),
+    start_weight_lbs: asNumber(row.start_weight_lbs),
+    target_weight_lbs: asNumber(row.target_weight_lbs),
+    work_week_hours: asNumber(row.work_week_hours),
   };
 }
 
@@ -221,13 +236,172 @@ export async function listClientsForTrainer(trainerId: string): Promise<ClientRo
     .eq("trainer_id", trainerId)
     .order("created_at", { ascending: true });
   if (error) throw new Error(`could not load clients: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[]).map(normalizeClient);
+}
+
+// ---------- client invites / claim ----------
+
+/** The clients row already claimed by this login (auth_user_id = uid), if any. */
+export async function getClaimedClientForUser(userId: string): Promise<ClientRow | null> {
+  const { data, error } = await db
+    .from("clients")
+    .select("*")
+    .eq("auth_user_id", userId)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`could not load claimed client record: ${error.message}`);
+  return data ? normalizeClient(data as Record<string, unknown>) : null;
+}
+
+/** An unclaimed invite addressed to this email, if one exists. */
+export async function findInviteByEmail(email: string): Promise<ClientRow | null> {
+  const { data, error } = await db
+    .from("clients")
+    .select("*")
+    .ilike("email", email.trim())
+    .eq("invite_status", "invited")
+    .is("auth_user_id", null)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`could not check for a client invite: ${error.message}`);
+  return data ? normalizeClient(data as Record<string, unknown>) : null;
+}
+
+async function ensureVaultRow(clientId: string): Promise<MdVaultRow> {
+  const existing = await getMdVault(clientId);
+  if (existing) return existing;
+  const { data, error } = await db
+    .from("md_vault")
+    .insert({ client_id: clientId, injuries: [], conditions: [], medications: [], inflammatory_triggers: [], notes: null })
+    .select("*")
+    .single();
+  if (error) throw new Error(`could not create MD vault: ${error.message}`);
+  return normalizeVault(data as Record<string, unknown>);
+}
+
+/**
+ * Claim the invite addressed to this user's email: link their login to the
+ * trainer's roster row, flip it to active, and make sure an MD vault exists.
+ * RLS only permits this update on a row whose email matches the caller's
+ * auth email, so a claim can never attach the wrong login.
+ * Returns null when there is nothing to claim.
+ */
+export async function claimInviteForUser(input: {
+  userId: string;
+  email?: string | null;
+  goal?: ClientGoal | null;
+  age?: number | null;
+  gender?: ClientGender | null;
+  activityLevel?: ClientActivityLevel | null;
+  startWeightLbs?: number | null;
+}): Promise<{ client: ClientRow; vault: MdVaultRow } | null> {
+  const already = await getClaimedClientForUser(input.userId);
+  if (already) {
+    return { client: already, vault: await ensureVaultRow(already.id) };
+  }
+  if (!input.email) return null;
+  const invite = await findInviteByEmail(input.email);
+  if (!invite) return null;
+
+  const patch: Record<string, unknown> = {
+    auth_user_id: input.userId,
+    invite_status: "active",
+  };
+  // Fill roster gaps from the onboarding form the client just completed —
+  // never overwrite what the trainer already set.
+  if (!invite.goal && input.goal) patch.goal = input.goal;
+  if (invite.age === null && input.age != null) patch.age = input.age;
+  if (!invite.gender && input.gender) patch.gender = input.gender;
+  if (!invite.activity_level && input.activityLevel) patch.activity_level = input.activityLevel;
+  if (invite.start_weight_lbs === null && input.startWeightLbs != null) patch.start_weight_lbs = input.startWeightLbs;
+
+  const { data, error } = await db
+    .from("clients")
+    .update(patch)
+    .eq("id", invite.id)
+    .select("*")
+    .single();
+  if (error) throw new Error(`could not claim your client invite: ${error.message}`);
+  const client = normalizeClient(data as Record<string, unknown>);
+  return { client, vault: await ensureVaultRow(client.id) };
+}
+
+export type MyClientMode = "trainer" | "client";
+
+export interface MyClientContext {
+  mode: MyClientMode;
+  trainer: TrainerRow | null;
+  clients: ClientRow[];
+}
+
+/**
+ * The one resolver every real page uses (via useActiveClient):
+ *  1. Trainer path — the user has a trainers row; clients = their roster.
+ *  2. Claimed-client path — no trainer row, but a roster row is claimed by
+ *     (or invited to) this login; clients = that single row. An unclaimed
+ *     invite matching the login's email is claimed on the spot.
+ *  3. Neither — null (the user still needs onboarding).
+ */
+export async function getMyClientContext(
+  userId: string,
+  email?: string | null
+): Promise<MyClientContext | null> {
+  const trainer = await getTrainerForUser(userId);
+  if (trainer) {
+    return { mode: "trainer", trainer, clients: await listClientsForTrainer(trainer.id) };
+  }
+  const claimed = await claimInviteForUser({ userId, email: email ?? null });
+  if (claimed) {
+    return { mode: "client", trainer: null, clients: [claimed.client] };
+  }
+  return null;
+}
+
+/** Trainer adds a client to the roster as an invite (claimed on sign-up). */
+export async function addClientInvite(
+  trainerId: string,
+  input: { name: string; email: string; goal?: ClientGoal | null }
+): Promise<ClientRow> {
+  const { data, error } = await db
+    .from("clients")
+    .insert({
+      trainer_id: trainerId,
+      name: input.name.trim(),
+      email: input.email.trim().toLowerCase(),
+      goal: input.goal ?? null,
+      timezone: "America/New_York",
+      invite_status: "invited",
+    })
+    .select("*")
+    .single();
+  if (error) throw new Error(`could not add client: ${error.message}`);
+  return normalizeClient(data as Record<string, unknown>);
+}
+
+// ---------- workout protocol library ----------
+
+export interface WorkoutProtocolRow {
+  id: number;
+  name: string;
+  category: string;
+  description: string;
+  goal_tags: string[];
+}
+
+export async function listWorkoutProtocols(): Promise<WorkoutProtocolRow[]> {
+  const { data, error } = await db
+    .from("workout_protocols")
+    .select("id, name, category, description, goal_tags")
+    .order("id", { ascending: true });
+  if (error) throw new Error(`could not load workout protocols: ${error.message}`);
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
-    ...(r as unknown as ClientRow),
-    age: asNumber(r.age),
-    height_in: asNumber(r.height_in),
-    start_weight_lbs: asNumber(r.start_weight_lbs),
-    target_weight_lbs: asNumber(r.target_weight_lbs),
-    work_week_hours: asNumber(r.work_week_hours),
+    id: Number(r.id),
+    name: String(r.name),
+    category: String(r.category),
+    description: String(r.description),
+    goal_tags: Array.isArray(r.goal_tags) ? (r.goal_tags as string[]) : [],
   }));
 }
 
@@ -244,9 +418,11 @@ export interface EnsureOnboardingInput {
 }
 
 export interface EnsureOnboardingResult {
-  trainer: TrainerRow;
+  /** Null on the claimed-client path — a pure client has no trainer row. */
+  trainer: TrainerRow | null;
   client: ClientRow;
   vault: MdVaultRow;
+  mode: MyClientMode;
   createdTrainer: boolean;
   createdClient: boolean;
   createdVault: boolean;
@@ -263,6 +439,29 @@ export interface EnsureOnboardingResult {
 export async function ensureTrainerClientVault(
   input: EnsureOnboardingInput
 ): Promise<EnsureOnboardingResult> {
+  // 0) CLAIM FIRST: if this login was invited as someone's client, claim
+  //    that roster row instead of creating a trainer + self-client for them.
+  const claimed = await claimInviteForUser({
+    userId: input.userId,
+    email: input.email ?? null,
+    goal: input.goal ?? null,
+    age: input.age ?? null,
+    gender: input.gender ?? null,
+    activityLevel: input.activityLevel ?? null,
+    startWeightLbs: input.startWeightLbs ?? null,
+  });
+  if (claimed) {
+    return {
+      trainer: null,
+      client: claimed.client,
+      vault: claimed.vault,
+      mode: "client",
+      createdTrainer: false,
+      createdClient: false,
+      createdVault: false,
+    };
+  }
+
   // 1) Trainer row
   let trainer = await getTrainerForUser(input.userId);
   let createdTrainer = false;
@@ -311,7 +510,7 @@ export async function ensureTrainerClientVault(
   // 3) Empty MD vault row (only if none exists — never overwrite)
   const existingVault = await getMdVault(client.id);
   if (existingVault) {
-    return { trainer, client, vault: existingVault, createdTrainer, createdClient, createdVault: false };
+    return { trainer, client, vault: existingVault, mode: "trainer", createdTrainer, createdClient, createdVault: false };
   }
   const { data, error } = await db
     .from("md_vault")
@@ -323,6 +522,7 @@ export async function ensureTrainerClientVault(
     trainer,
     client,
     vault: normalizeVault(data as Record<string, unknown>),
+    mode: "trainer",
     createdTrainer,
     createdClient,
     createdVault: true,

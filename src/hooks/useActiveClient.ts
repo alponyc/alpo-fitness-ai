@@ -9,9 +9,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  getTrainerForUser,
-  listClientsForTrainer,
+  getMyClientContext,
   type ClientRow,
+  type MyClientMode,
   type TrainerRow,
 } from "@/services/trainerSaaS";
 
@@ -42,6 +42,7 @@ export function useActiveClient() {
   const { user } = useAuth();
   const [state, setState] = useState<ActiveClientState>("loading");
   const [trainer, setTrainer] = useState<TrainerRow | null>(null);
+  const [mode, setMode] = useState<MyClientMode>("trainer");
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [activeClientId, setActiveClientId] = useState<string>("");
   const [error, setError] = useState<string>("");
@@ -57,16 +58,20 @@ export function useActiveClient() {
     setState("loading");
     setError("");
     try {
-      const t = await getTrainerForUser(user.id);
-      if (!t) {
+      // Trainer path first; if the user has no trainer row, an invited /
+      // claimed client row resolves instead (and an unclaimed invite
+      // matching their email is claimed on the spot).
+      const ctx = await getMyClientContext(user.id, user.email ?? null);
+      if (!ctx) {
         setTrainer(null);
         setClients([]);
         setActiveClientId("");
         setState("no_client");
         return;
       }
-      const rows = await listClientsForTrainer(t.id);
-      setTrainer(t);
+      const rows = ctx.clients;
+      setTrainer(ctx.trainer);
+      setMode(ctx.mode);
       setClients(rows);
       setActiveClientId((prev) => {
         if (prev && rows.some((c) => c.id === prev)) return prev;
@@ -96,6 +101,9 @@ export function useActiveClient() {
     state,
     error,
     trainer,
+    mode,
+    /** True when the signed-in user is a pure client (no trainer row). */
+    isClientOnly: mode === "client",
     clients,
     activeClient,
     activeClientId,

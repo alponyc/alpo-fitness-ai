@@ -3,7 +3,8 @@
 //   casual check-in -> Gemini parses entries (structured JSON) -> ledger updated ->
 //   weigh-in deltas, TDEE/NET math, injury + inflammatory auditing, day close.
 //
-// AUTH: caller must be the trainer who owns the client (verified via RLS + explicit check).
+// AUTH: caller must be the trainer who owns the client, or the claimed
+// client themself (both verified via RLS + the thread/client checks below).
 // SECRETS: GEMINI_API_KEY is read from the function's environment (server-side only).
 //   Set with:  supabase secrets set GEMINI_API_KEY=<key from https://aistudio.google.com>
 //   NEVER put the key in client code or the repo.
@@ -25,6 +26,7 @@ interface ChatRequest {
   thread_id?: string;
   client_id?: string;
   message?: string;
+  protocol?: string;
 }
 
 function todayInTz(timezone: string): string {
@@ -53,6 +55,7 @@ serve(async (req) => {
   }
 
   const { thread_id, client_id, message } = body;
+  const selectedProtocol = typeof body.protocol === "string" && body.protocol.trim() ? body.protocol.trim() : null;
   if (!thread_id || !client_id || !message?.trim()) {
     return json({ error: "thread_id, client_id and message are required" }, 400);
   }
@@ -88,11 +91,21 @@ serve(async (req) => {
     .select("*").eq("client_id", client_id).eq("ledger_date", ledgerDate).maybeSingle();
   if (!ledger) {
     const { data: created, error: createErr } = await supabase.from("daily_ledgers")
-      .insert({ client_id, ledger_date: ledgerDate, est_tdee: 2800, status: "open" })
+      .insert({ client_id, ledger_date: ledgerDate, est_tdee: 2800, status: "open", protocol: selectedProtocol })
       .select("*").single();
     if (createErr) return json({ error: "could not create daily ledger" }, 500);
     ledger = created;
   }
+
+  // Protocol library (RAG context) — read for authenticated users; if the
+  // table is unavailable the coach simply runs without it.
+  // deno-lint-ignore no-explicit-any
+  const { data: protocolRows } = await (supabase as any).from("workout_protocols")
+    .select("name, category, description").order("id", { ascending: true });
+  const protocols = (protocolRows ?? []).map((p: Record<string, unknown>) => ({
+    name: String(p.name), category: String(p.category), description: String(p.description),
+  }));
+  const todaysProtocol = selectedProtocol ?? (ledger.protocol ? String(ledger.protocol) : null);
 
   // RAG context: last 7 ledgers + last 20 messages.
   const { data: recent } = await supabase.from("daily_ledgers")
@@ -131,6 +144,8 @@ serve(async (req) => {
       role: m.role === "assistant" ? "assistant" as const : "user" as const,
       content: m.content,
     })),
+    protocols,
+    selectedProtocol: todaysProtocol,
   };
 
   const systemPrompt = buildCoachSystemPrompt(ctx);
@@ -186,6 +201,7 @@ serve(async (req) => {
     ...((parsed.workouts_added as unknown[]) ?? []),
   ];
   const updates: Record<string, unknown> = { meals, workouts };
+  if (selectedProtocol) updates.protocol = selectedProtocol;
   if (typeof parsed.weigh_in_lbs === "number") updates.weigh_in_lbs = parsed.weigh_in_lbs;
   if (parsed.day_status === "closed") { updates.status = "closed"; }
   else if (parsed.day_status === "reopened") { updates.status = "open"; }
@@ -236,6 +252,7 @@ serve(async (req) => {
       est_tdee: finalLedger.est_tdee,
       net: totalCal - (finalLedger.est_tdee ?? 2800),
       status: finalLedger.status,
+      protocol: finalLedger.protocol ?? todaysProtocol,
       meals: finalLedger.meals,
       workouts: finalLedger.workouts,
     },

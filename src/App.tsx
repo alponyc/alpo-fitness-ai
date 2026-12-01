@@ -19,6 +19,7 @@ import Kitchen from "./pages/Kitchen";
 import CheckIn from "./pages/CheckIn";
 import Ledger from "./pages/Ledger";
 import RosterFlags from "./pages/RosterFlags";
+import Protocols from "./pages/Protocols";
 import Pricing from "./pages/Pricing";
 import SettingsPage from "./pages/SettingsPage";
 import NotFound from "./pages/NotFound";
@@ -46,6 +47,7 @@ const App = () => (
                 <Route path="/check-in" element={<CheckIn />} />
                 <Route path="/ledger" element={<Ledger />} />
                 <Route path="/roster" element={<RosterFlags />} />
+                <Route path="/protocols" element={<Protocols />} />
                 <Route path="/pricing" element={<Pricing />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>

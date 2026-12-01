@@ -32,12 +32,20 @@ export interface LedgerDaySummary {
   status: string;
 }
 
+export interface ProtocolContext {
+  name: string;
+  category: string;
+  description: string;
+}
+
 export interface CoachContextInput {
   client: ClientContext;
   vault: VaultContext;
   today: { ledger_date: string; weigh_in_lbs?: number | null; meals: unknown[]; workouts: unknown[]; est_tdee: number; status: string };
   recentDays: LedgerDaySummary[]; // last ~7 closed/open days, newest first
   threadHistory: Array<{ role: "user" | "assistant"; content: string }>; // last ~20 msgs
+  protocols?: ProtocolContext[]; // workout protocol library (RAG context)
+  selectedProtocol?: string | null; // protocol the client picked for today
 }
 
 function fmt(n: number | null | undefined): string {
@@ -45,7 +53,11 @@ function fmt(n: number | null | undefined): string {
 }
 
 export function buildCoachSystemPrompt(ctx: CoachContextInput): string {
-  const { client, vault, today, recentDays } = ctx;
+  const { client, vault, today, recentDays, protocols, selectedProtocol } = ctx;
+
+  const protocolLines = protocols?.length
+    ? protocols.map((p) => `- ${p.name} — ${p.category} — ${p.description}`).join("\n")
+    : "- library unavailable";
 
   const injuryLines = vault.injuries.length
     ? vault.injuries.map((i) => `- ${i.area}${i.type ? ` (${i.type})` : ""}${i.restrictions?.length ? ` | AVOID: ${i.restrictions.join("; ")}` : ""}${i.notes ? ` | ${i.notes}` : ""}`).join("\n")
@@ -82,6 +94,9 @@ ${injuryLines}
 Inflammatory food triggers: ${triggerLine}
 ${vault.notes ? `Notes: ${vault.notes}` : ""}
 
+WORKOUT PROTOCOL LIBRARY (named protocols you may suggest when one fits the client's goal):
+${protocolLines}
+${selectedProtocol ? `\nSELECTED PROTOCOL TODAY: ${selectedProtocol} — the client picked this one. Acknowledge it and coach the day around it (session shape, fueling, what to watch), still auditing everything against the MD Vault.\n` : ""}
 RECENT DAYS (newest first):
 ${historyLines}
 
@@ -116,6 +131,7 @@ HOW YOU WORK:
 16. REOPEN: if the day is CLOSED and the user logs more food/a workout, or asks to reopen it, set day_status "reopened" and keep logging normally.
 17. EMPATHY FIRST: if a message carries personal context (family, stress, bad news), respond to the person first, ledger second.
 18. Keep replies tight but COMPLETE — a real reaction plus the running picture (totals/NET when anything changed). Full tables are for the day close or when asked.
+19. PROTOCOLS: when the client asks what to train, how to structure a day, or what fits their goal, you may suggest ONE protocol from the WORKOUT PROTOCOL LIBRARY above. Any suggestion MUST respect the MD Vault: if the protocol's typical movements conflict with a vault restriction, flag it (rule 13) and offer the pivot instead of clearing it silently. If a SELECTED PROTOCOL TODAY is set, coach around it without re-litigating the choice unless it conflicts with the vault.
 
 RESPONSE FORMAT: You MUST respond with JSON matching the provided schema: a "reply" string (what the user sees, coach voice), plus structured fields for anything you parsed (meals_added, workouts_added, meals_removed, workouts_removed, weigh_in_lbs, day_status, client_updates, flags, coach_summary). Only include fields for things actually present in this message. If nothing parseable, return just the reply.`;
 }
