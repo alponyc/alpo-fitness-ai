@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Shield, Users, Lock, Bell, FileText, Instagram, Share2, AlertTriangle, X, Download, Watch, Smartphone, Heart, UserPlus, HelpCircle, MessageCircle, Mail, BookOpen } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Shield, Users, Lock, Bell, FileText, Instagram, Share2, AlertTriangle, CreditCard, X, Download, Watch, Smartphone, Heart, UserPlus, HelpCircle, MessageCircle, Mail, BookOpen } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import SocialRow from "@/components/SocialRow";
 import avatarDefault from "@/assets/avatar-default.png";
 
 const SettingsPage = () => {
+  const navigate = useNavigate();
   const { addProfile, setActiveProfile } = useProfile();
   const [consentOpen, setConsentOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -97,6 +99,30 @@ const SettingsPage = () => {
           <Button onClick={() => setAddOpen(true)} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold h-10">
             <UserPlus className="w-4 h-4 mr-2" />
             Add Profile
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Account Type → Pricing (Figma wiring standard) */}
+      <Card className="border-border bg-card">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
+            <CreditCard className="w-4 h-4 text-primary" />
+            ACCOUNT TYPE
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Free, Entry (up to 5 clients), or Pro — flat per month, no per-client
+            growth tax. Compare the tiers and see where your roster fits.
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => navigate("/pricing")}
+            className="w-full justify-start text-xs font-semibold h-10 border-border text-foreground"
+          >
+            <CreditCard className="w-4 h-4 mr-2 text-primary" />
+            View Plans
           </Button>
         </CardContent>
       </Card>

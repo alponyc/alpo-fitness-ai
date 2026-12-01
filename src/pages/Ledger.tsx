@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Scale, TrendingDown, TrendingUp } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Scale, ShieldCheck, TrendingDown, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ function prettyDate(iso: string): string {
 }
 
 const Ledger = () => {
+  const navigate = useNavigate();
   const { state, error, activeClient, refresh } = useActiveClient();
   const [date, setDate] = useState<string>(todayISODate());
   const [ledger, setLedger] = useState<DailyLedgerRow | null>(null);
@@ -118,6 +120,19 @@ const Ledger = () => {
               BACK TO TODAY
             </Button>
           )}
+
+          {/* Vault audit link (Figma wiring standard) */}
+          <button
+            type="button"
+            onClick={() => navigate("/medical")}
+            className="w-full flex items-center justify-between bg-secondary border border-border px-3 py-2.5 hover:border-primary transition-colors"
+          >
+            <span className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-foreground">
+              <ShieldCheck className="w-4 h-4 text-primary" />
+              AUDITED AGAINST YOUR MEDICAL VAULT
+            </span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-primary">VIEW VAULT →</span>
+          </button>
 
           {loading && <Phase2Loading label="LOADING LEDGER..." />}
           {!loading && loadError && <Phase2Error message={loadError} onRetry={load} />}

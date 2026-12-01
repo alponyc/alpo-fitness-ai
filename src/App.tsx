@@ -18,6 +18,8 @@ import MedicalVault from "./pages/MedicalVault";
 import Kitchen from "./pages/Kitchen";
 import CheckIn from "./pages/CheckIn";
 import Ledger from "./pages/Ledger";
+import RosterFlags from "./pages/RosterFlags";
+import Pricing from "./pages/Pricing";
 import SettingsPage from "./pages/SettingsPage";
 import NotFound from "./pages/NotFound";
 const queryClient = new QueryClient();
@@ -43,6 +45,8 @@ const App = () => (
                 <Route path="/kitchen" element={<Kitchen />} />
                 <Route path="/check-in" element={<CheckIn />} />
                 <Route path="/ledger" element={<Ledger />} />
+                <Route path="/roster" element={<RosterFlags />} />
+                <Route path="/pricing" element={<Pricing />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>
               <Route path="*" element={<NotFound />} />
